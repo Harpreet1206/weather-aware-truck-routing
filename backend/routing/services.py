@@ -20,6 +20,7 @@ from . import geo
 
 USER_AGENT = os.environ.get("HTTP_USER_AGENT", "weather-aware-truck-routing/1.0")
 NOMINATIM_URL = os.environ.get("NOMINATIM_URL", "https://nominatim.openstreetmap.org/search")
+PHOTON_URL = os.environ.get("PHOTON_URL", "https://photon.komoot.io/api/")
 OSRM_URL = os.environ.get("OSRM_URL", "https://router.project-osrm.org")
 OPEN_METEO_URL = os.environ.get("OPEN_METEO_URL", "https://api.open-meteo.com/v1/forecast")
 OPEN_METEO_API_KEY = os.environ.get("OPEN_METEO_API_KEY", "")  # optional, for the paid customer API
@@ -81,17 +82,44 @@ def geocode(query: str) -> dict:
     cached = _geo_cache.get(query.lower())
     if cached:
         return cached
-    try:
-        r = _session.get(NOMINATIM_URL, params={"q": query, "format": "json", "limit": 1}, timeout=TIMEOUT)
-        r.raise_for_status()
-        data = r.json()
-    except requests.RequestException as exc:
-        raise ServiceError("Geocoding service is not responding. Please try again.") from exc
-    if not data:
+    # Nominatim first; Photon as a fallback (Nominatim often blocks shared cloud IPs).
+    out, reachable = None, False
+    for lookup in (_nominatim, _photon):
+        try:
+            out = lookup(query)
+            reachable = True
+        except (requests.RequestException, ValueError, KeyError) as exc:
+            log.warning("geocoder %s failed: %s", lookup.__name__, exc)
+            continue
+        if out:
+            break
+    if not reachable:
+        raise ServiceError("Geocoding service is not responding. Please try again.")
+    if not out:
         raise ServiceError(f"Could not find '{query}'. Try adding the state or country.")
-    out = {"lat": float(data[0]["lat"]), "lon": float(data[0]["lon"]), "label": data[0].get("display_name", query)}
     _geo_cache.set(query.lower(), out)
     return out
+
+
+def _nominatim(query):
+    r = _session.get(NOMINATIM_URL, params={"q": query, "format": "json", "limit": 1}, timeout=TIMEOUT)
+    r.raise_for_status()
+    data = r.json()
+    if not data:
+        return None
+    return {"lat": float(data[0]["lat"]), "lon": float(data[0]["lon"]), "label": data[0].get("display_name", query)}
+
+
+def _photon(query):
+    r = _session.get(PHOTON_URL, params={"q": query, "limit": 1}, timeout=TIMEOUT)
+    r.raise_for_status()
+    feats = r.json().get("features", [])
+    if not feats:
+        return None
+    lon, lat = feats[0]["geometry"]["coordinates"]
+    p = feats[0].get("properties", {})
+    label = ", ".join(x for x in (p.get("name"), p.get("state"), p.get("country")) if x) or query
+    return {"lat": float(lat), "lon": float(lon), "label": label}
 
 
 # ---------------------------------------------------------------- routing

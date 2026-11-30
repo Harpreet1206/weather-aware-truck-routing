@@ -3,7 +3,7 @@
 A React + Django web app that helps a truck driver pick the safest route between two places, using the
 weather forecast **at the time the truck will actually reach each point**, the **load weight**, and **travel time**.
 
-- **Live app:** _add your Render URL here_
+- **Live app:** https://weather-truck-routing-qb7h.onrender.com (free plan: the first load after idle can take ~50 s)
 - **Walkthrough video:** _add your Loom link here_
 
 ## Features
@@ -29,7 +29,7 @@ weather forecast **at the time the truck will actually reach each point**, the *
 | Backend | Django 5.2 (JSON API, no database needed), `requests` |
 | Frontend | React 19 + Vite, Leaflet / react-leaflet |
 | Routing | [OSRM](https://project-osrm.org/) public server |
-| Geocoding | [Nominatim](https://nominatim.org/) (OpenStreetMap). You can also type `lat,lon` |
+| Geocoding | [Nominatim](https://nominatim.org/) (OpenStreetMap), with [Photon](https://photon.komoot.io/) as fallback. You can also type `lat,lon` |
 | Weather | [Open-Meteo](https://open-meteo.com/) hourly forecast; [MET Norway](https://api.met.no/) as an automatic fallback |
 | Hosting | One Render web service: Django serves `/api/*` and the built React app at `/` (WhiteNoise) |
 
