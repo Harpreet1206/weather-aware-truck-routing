@@ -85,8 +85,10 @@ export default function MapView({ plan, selectedId, onSelect, hour, showHeat, sh
   return (
     <MapContainer center={[39.5, -98.35]} zoom={4} className="map" preferCanvas>
       <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+        url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
+        subdomains="abcd"
+        maxZoom={19}
       />
       {plan && <FitBounds plan={plan} />}
       {plan && <HeatLayer heatmap={plan.heatmap} hour={hour} visible={showHeat} />}
