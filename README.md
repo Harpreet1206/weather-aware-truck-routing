@@ -6,6 +6,10 @@ weather forecast **at the time the truck will actually reach each point**, the *
 - **Live app:** https://weather-truck-routing-qb7h.onrender.com (free plan: the first load after idle can take ~50 s)
 - **Walkthrough video:** _add your Loom link here_
 
+> **Hosted demo note:** Render's free plan sleeps when idle (first load ~50 s). Open-Meteo's free tier often
+> rate-limits shared cloud servers, so the hosted app usually uses the MET Norway fallback. A new trip takes about
+> 10–20 s there; repeating a trip is under 1 s thanks to caching. Running locally, plans take about 3–5 s.
+
 ## Features
 
 - Enter origin, destination, departure date/time, load weight (lb) and checkpoint spacing (10 / 25 / 50 miles).
