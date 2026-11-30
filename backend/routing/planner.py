@@ -1,5 +1,6 @@
 """Builds the full trip plan: routes -> checkpoints -> weather at ETA -> risk -> ranking -> heatmap."""
 import os
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 from . import geo, risk, services
@@ -92,8 +93,11 @@ def plan_trip(req: dict) -> dict:
     start = services.hour_floor(dep)
     end = start + timedelta(hours=WEATHER_WINDOW_H)
     cp_points = [(cp["lat"], cp["lon"]) for b in built for cp in b["checkpoints"]]
-    weather, key_of = services.get_hourly_weather(cp_points, start, end)
-    heat_weather, heat_key_of = services.get_hourly_weather(corridor, start, end, cell_deg=heat_cell_deg)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f_cp = pool.submit(services.get_hourly_weather, cp_points, start, end)
+        f_heat = pool.submit(services.get_hourly_weather, corridor, start, end, heat_cell_deg)
+        weather, key_of = f_cp.result()
+        heat_weather, heat_key_of = f_heat.result()
 
     # 4) classify each checkpoint at its ETA, total the risk miles per route
     routes_out = []

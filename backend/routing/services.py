@@ -18,7 +18,10 @@ import requests
 
 from . import geo
 
-USER_AGENT = os.environ.get("HTTP_USER_AGENT", "weather-aware-truck-routing/1.0")
+# MET Norway and Nominatim ask apps to identify themselves with a contact URL.
+USER_AGENT = os.environ.get(
+    "HTTP_USER_AGENT", "weather-aware-truck-routing/1.0 (+https://github.com/Harpreet1206/weather-aware-truck-routing)"
+)
 NOMINATIM_URL = os.environ.get("NOMINATIM_URL", "https://nominatim.openstreetmap.org/search")
 PHOTON_URL = os.environ.get("PHOTON_URL", "https://photon.komoot.io/api/")
 OSRM_URL = os.environ.get("OSRM_URL", "https://router.project-osrm.org")
@@ -215,6 +218,8 @@ def get_routes(origin, dest, wanted=3):
 
 # ---------------------------------------------------------------- weather
 HOURLY_VARS = "wind_speed_10m,rain,showers,snowfall"
+OM_BACKOFF_S = 600  # after a 429, use the fallback for 10 minutes
+_om_blocked_until = [0.0]
 
 
 def hour_floor(dt: datetime) -> datetime:
@@ -234,24 +239,24 @@ def _fetch_chunk(points, start: datetime, end: datetime):
     }
     if OPEN_METEO_API_KEY:
         params["apikey"] = OPEN_METEO_API_KEY
+    if time.time() < _om_blocked_until[0]:
+        raise RateLimited("open-meteo recently rate limited")
     last_exc = None
-    for attempt in range(3):
+    for attempt in range(2):
         try:
             r = _session.get(OPEN_METEO_URL, params=params, timeout=TIMEOUT)
             if r.status_code == 429:
-                # Free tier counts each location; the minute limit resets quickly.
-                last_exc = RateLimited(r.text[:200])
-                time.sleep(2.0 * (attempt + 1))
-                continue
+                # Don't wait: switch to the fallback now and skip Open-Meteo for a while.
+                _om_blocked_until[0] = time.time() + OM_BACKOFF_S
+                raise RateLimited(r.text[:200])
             r.raise_for_status()
             data = r.json()
             return data if isinstance(data, list) else [data]
         except (requests.RequestException, ValueError) as exc:
             last_exc = exc
-            time.sleep(0.8 * (attempt + 1))
-    if isinstance(last_exc, RateLimited):
-        raise last_exc
-    raise ServiceError("Weather service is not responding. Please try again.") from last_exc
+            time.sleep(0.5)
+    # Network trouble: let the fallback try too.
+    raise RateLimited(f"open-meteo unavailable: {last_exc}")
 
 
 class RateLimited(Exception):
@@ -278,8 +283,12 @@ MM_TO_IN = 1 / 25.4
 SNOW_RATIO = 10  # 1 in of melted precipitation ~ 10 in of snow
 
 
+_met_slots = threading.BoundedSemaphore(16)  # at most 16 MET requests at once, process-wide
+
+
 def _met_record(lat, lon, start, end):
-    r = _session.get(MET_URL, params={"lat": f"{lat:.2f}", "lon": f"{lon:.2f}"}, timeout=TIMEOUT)
+    with _met_slots:
+        r = _session.get(MET_URL, params={"lat": f"{lat:.2f}", "lon": f"{lon:.2f}"}, timeout=TIMEOUT)
     r.raise_for_status()
     series = r.json()["properties"]["timeseries"]
     rows = []
@@ -318,7 +327,7 @@ def _fetch_met(points, start, end):
             return _met_record(p[0], p[1], start, end)
         except (requests.RequestException, ValueError, KeyError) as exc:
             raise ServiceError("Weather services are busy right now. Please wait a minute and try again.") from exc
-    with ThreadPoolExecutor(max_workers=8) as pool:
+    with ThreadPoolExecutor(max_workers=16) as pool:
         return list(pool.map(one, points))
 
 
