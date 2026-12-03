@@ -4,7 +4,7 @@ A React + Django web app that helps a truck driver pick the safest route between
 weather forecast **at the time the truck will actually reach each point**, the **load weight**, and **travel time**.
 
 - **Live app:** https://weather-truck-routing-qb7h.onrender.com (free plan: the first load after idle can take ~50 s)
-- **Walkthrough video:** _add your Loom link here_
+- **Walkthrough video (Loom):** https://www.loom.com/share/8c91bd784ffd4e238503067bfe63ee66
 
 > **Hosted demo note:** Render's free plan sleeps when idle (first load ~50 s). Open-Meteo's free tier often
 > rate-limits shared cloud servers, so the hosted app usually uses the MET Norway fallback. A new trip takes about
